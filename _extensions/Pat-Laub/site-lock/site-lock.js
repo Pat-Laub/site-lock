@@ -34,6 +34,16 @@ function store(mode, action) {
   });
 }
 
+async function savedKeys() {
+  // Bytes rather than a CryptoKey, which Safari on an iPad gives a service worker as null.
+  const saved = await store("readonly", (keys) => keys.get(scope.pathname));
+  return saved && {
+    check: saved.check,
+    content: await crypto.subtle.importKey("raw", saved.bits.slice(0, 32), "AES-GCM", false, ["decrypt"]),
+    names: await crypto.subtle.importKey("raw", saved.bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+  };
+}
+
 async function decrypt(keys, path) {
   const digest = new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, new TextEncoder().encode(path)));
   const name = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -45,7 +55,7 @@ async function decrypt(keys, path) {
 }
 
 async function serve(request, url, path) {
-  const keys = await store("readonly", (keys) => keys.get(scope.pathname));
+  const keys = await savedKeys();
   if (!keys) return fetch(request);
   const file = path === "" || path.endsWith("/") ? path + "index.html" : path;
   const data = await decrypt(keys, file);

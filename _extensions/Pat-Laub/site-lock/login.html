@@ -55,10 +55,9 @@ async function makeKeys(password, lock) {
   const bits = await crypto.subtle.deriveBits(
     { name: "PBKDF2", hash: "SHA-256", salt: bytes(lock.salt), iterations: lock.iterations }, secret, 512);
   const content = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["decrypt"]);
-  const names = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const check = bytes(lock.check);
   await crypto.subtle.decrypt({ name: "AES-GCM", iv: check.slice(0, 12) }, content, check.slice(12));
-  return { content, names, check: lock.check };
+  return { bits, check: lock.check };
 }
 
 // The service worker answers the reload, and the page it sends clears the count.

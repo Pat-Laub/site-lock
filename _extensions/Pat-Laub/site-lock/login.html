@@ -60,7 +60,7 @@ async function makeKeys(password, lock) {
   return { bits, check: lock.check };
 }
 
-// The service worker answers the reload, and the page it sends clears the count.
+// The service worker answers this second visit, and the page it sends clears the count.
 function openSite() {
   const tries = Number(sessionStorage.siteLockTries || 0);
   if (tries === 3) {
@@ -68,7 +68,10 @@ function openSite() {
     throw new Error("the service worker did not answer");
   }
   sessionStorage.siteLockTries = tries + 1;
-  location.reload();
+  // A reload would stay at the top of the page instead of going to its #section.
+  const address = location.href;
+  history.replaceState(null, "", "?site-lock");
+  location.replace(address);
 }
 
 function giveUp(error) {

@@ -1,0 +1,14 @@
+{
+  "name": "site-lock-tests",
+  "private": true,
+  "scripts": {
+    "render": "node tests/support/render-sites.js",
+    "test": "npm run test:render && npm run test:browser",
+    "test:render": "node --test test/*.test.js",
+    "test:browser": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0"
+  }
+}

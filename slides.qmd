@@ -1,0 +1,10 @@
+---
+title: Slides
+format: revealjs
+---
+
+## One
+
+PLAINTEXT-SLIDES $x^2$
+
+![](folder/square.png)

@@ -1,0 +1,11 @@
+---
+title: Demo course
+---
+
+The password is in `_environment`. PLAINTEXT-HOME
+
+![A blue square](folder/square.png)
+
+- [Handout](folder/handout.pdf)
+- <a id="save" href="folder/handout.pdf" download>Save the handout</a>
+- <a id="save-as" href="folder/handout.pdf" download="week-1.pdf">Save it as week-1.pdf</a>

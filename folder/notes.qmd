@@ -1,0 +1,11 @@
+---
+title: Notes
+---
+
+PLAINTEXT-NOTES about variance.
+
+```{=html}
+<object id="as-object" class="pdf" data="handout.pdf" type="application/pdf" width="600" height="300"><p>No PDF viewer.</p></object>
+<embed id="as-embed" src="handout.pdf" type="application/pdf" width="600" height="300">
+<iframe id="as-iframe" src="handout.pdf" width="600" height="300"></iframe>
+```

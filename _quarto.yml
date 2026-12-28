@@ -1,0 +1,11 @@
+project:
+  type: website
+  output-dir: docs
+  render: ["*.qmd", "folder/*.qmd"]
+  resources: ["folder/handout.pdf", "CNAME"]
+
+website:
+  title: Site lock demo
+  sidebar:
+    search: true
+    contents: [index.qmd, folder/notes.qmd, slides.qmd]

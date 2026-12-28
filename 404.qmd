@@ -1,0 +1,6 @@
+---
+title: No such page
+search: false
+---
+
+This course has no page here.

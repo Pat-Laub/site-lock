@@ -130,3 +130,16 @@ test('says so when the browser cannot open the site', async ({ page }) => {
   await expect(page.getByText('This browser cannot open the site')).toBeVisible();
   await expect(field(page)).toBeHidden();
 });
+
+// A service worker in Safari on an iPad reads a stored CryptoKey back as null.
+test('keeps the key as plain bytes', async ({ page }) => {
+  await open(page);
+  const kinds = await page.evaluate(() => new Promise(resolve => {
+    const opening = indexedDB.open('site-lock');
+    opening.onsuccess = () => {
+      const all = opening.result.transaction('keys').objectStore('keys').getAll();
+      all.onsuccess = () => resolve(all.result.flatMap(Object.values).map(value => value.constructor.name));
+    };
+  }));
+  expect(kinds).toEqual(['ArrayBuffer', 'String']);
+});

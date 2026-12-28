@@ -9,3 +9,8 @@ The password is in `_environment`. PLAINTEXT-HOME
 - [Handout](folder/handout.pdf)
 - <a id="save" href="folder/handout.pdf" download>Save the handout</a>
 - <a id="save-as" href="folder/handout.pdf" download="week-1.pdf">Save it as week-1.pdf</a>
+
+::: {style="height: 200vh"}
+:::
+
+## A later section {#sec-later}

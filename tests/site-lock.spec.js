@@ -49,6 +49,14 @@ test('opens a PDF from a direct link', async ({ page }) => {
   await Promise.any([viewed, saved]);
 });
 
+for (const address of ['folder/notes.html?week=3#sec-later', '#sec-later']) {
+  test(`opens at the section in the address: ${address}`, async ({ page }) => {
+    await open(page, address);
+    await expect(page.getByRole('heading', { name: 'A later section' })).toBeInViewport();
+    expect(page.url().endsWith('/demo/' + address)).toBe(true);
+  });
+}
+
 test('saves the real file from a download link', async ({ page }) => {
   await open(page);
   for (const [id, name] of [['#save', 'handout.pdf'], ['#save-as', 'week-1.pdf']]) {

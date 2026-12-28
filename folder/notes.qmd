@@ -9,3 +9,8 @@ PLAINTEXT-NOTES about variance.
 <embed id="as-embed" src="handout.pdf" type="application/pdf" width="600" height="300">
 <iframe id="as-iframe" src="handout.pdf" width="600" height="300"></iframe>
 ```
+
+::: {style="height: 200vh"}
+:::
+
+## A later section {#sec-later}

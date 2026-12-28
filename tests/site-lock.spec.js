@@ -112,8 +112,8 @@ test('asks again when the password changes', async ({ page, context }) => {
 test('steps aside when the site is no longer locked', async ({ page, context }) => {
   await open(page);
   await use(context, 'unlocked');
-  await page.goto('folder/notes.html');
-  await expect(page.getByText('PLAINTEXT-NOTES')).toBeVisible();
+  await page.goto('slides.html');
+  await expect(page.getByText('PLAINTEXT-SLIDES')).toBeAttached();
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });
 

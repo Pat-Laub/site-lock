@@ -43,6 +43,11 @@ publish from a private repository.
   output folder. Render again before you commit that folder or use
   `quarto publish --no-render`.
 - A readable copy of the last render is kept in `.quarto/site-lock`, which git ignores.
+- An edit changes only the locked files it affects. If you commit `docs/`, git keeps
+  a whole new copy of each of those and cannot show what changed inside.
+  `quarto publish gh-pages` keeps them off your main branch.
+- To take the lock off, run `quarto remove Pat-Laub/site-lock`, then `quarto render`
+  for the whole project, and publish.
 - To change the password, edit `_environment.local` and publish again. Everyone is
   asked for the new one.
 - Links to a PDF work from elsewhere, such as Moodle: they ask for the password,

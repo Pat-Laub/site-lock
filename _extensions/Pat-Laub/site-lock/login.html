@@ -6,51 +6,54 @@
 <meta name="robots" content="noindex">
 <title>Password required</title>
 <style>
-body { font: 1rem system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; }
-form { display: grid; gap: .75rem; width: 18rem; }
+:root { color-scheme: light dark; }
+body { font: 1rem system-ui, sans-serif; display: grid; place-content: center; min-height: 90vh; margin: 0 1rem; }
+form { display: grid; gap: .75rem; width: min(20rem, 90vw); }
+form[hidden] { display: none; }
 input, button { font: inherit; padding: .5rem; }
+output { display: block; min-height: 3em; margin-top: .75rem; max-width: 20rem; }
 </style>
 </head>
 <body>
 <form hidden>
-  <label for="password">Enter the course password</label>
+  <label for="password">Enter the site password</label>
   <input id="password" type="password" autocomplete="current-password" required>
   <button>Open</button>
-  <output></output>
 </form>
+<output></output>
+<noscript>This site needs JavaScript.</noscript>
 <script type="module">
-const form = document.querySelector("form"), message = document.querySelector("output");
-const say = (text) => { form.hidden = false; message.textContent = text; };
-const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const form = document.querySelector("form");
+const field = document.querySelector("input");
+const say = (text) => document.querySelector("output").textContent = text;
+const bytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
-function store(mode, fn) {
+function store(mode, action) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("site-lock", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("keys");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const request = fn(open.result.transaction("keys", mode).objectStore("keys"));
-      request.onsuccess = () => { open.result.close(); resolve(request.result); };
-      request.onerror = () => { open.result.close(); reject(request.error); };
+    const opening = indexedDB.open("site-lock", 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore("keys");
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const request = action(opening.result.transaction("keys", mode).objectStore("keys"));
+      request.onsuccess = () => { opening.result.close(); resolve(request.result); };
+      request.onerror = () => { opening.result.close(); reject(request.error); };
     };
   });
 }
 
-// The 404 page is served at any depth, so look upwards for the site root.
-async function findRoot() {
-  let root = new URL("./", location);
-  while (true) {
-    const response = await fetch(new URL("lock.json", root), { cache: "no-store" });
+// A missing address gets this page at any depth, so look upwards for the site.
+async function findSite() {
+  for (let root = new URL("./", location); ; root = new URL("../", root)) {
+    const response = await fetch(new URL("site-lock.json", root), { cache: "no-store" });
     if (response.ok) return [root, await response.json()];
-    if (root.pathname === "/") throw new Error("lock.json not found");
-    root = new URL("../", root);
+    if (root.pathname === "/") throw new Error("site-lock.json is missing");
   }
 }
 
-async function derive(password, lock) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.trim()), "PBKDF2", false, ["deriveBits"]);
+async function makeKeys(password, lock) {
+  const secret = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.trim()), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: bytes(lock.salt), iterations: lock.iterations }, base, 512);
+    { name: "PBKDF2", hash: "SHA-256", salt: bytes(lock.salt), iterations: lock.iterations }, secret, 512);
   const content = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["decrypt"]);
   const names = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const check = bytes(lock.check);
@@ -58,26 +61,43 @@ async function derive(password, lock) {
   return { content, names, check: lock.check };
 }
 
-if (!navigator.serviceWorker || !crypto.subtle) {
-  say("This browser window cannot open the site. Try a normal (not private) window.");
-} else {
-  const [root, lock] = await findRoot();
-  await navigator.serviceWorker.register(new URL("sw.js", root), { scope: root.pathname });
+// The service worker answers the reload, and the page it sends clears the count.
+function openSite() {
+  const tries = Number(sessionStorage.siteLockTries || 0);
+  if (tries === 3) {
+    sessionStorage.removeItem("siteLockTries");
+    throw new Error("the service worker did not answer");
+  }
+  sessionStorage.siteLockTries = tries + 1;
+  location.reload();
+}
+
+function giveUp(error) {
+  console.error(error);
+  form.hidden = true;
+  say("This browser cannot open the site. Try a normal (not private) window in Chrome, Edge, Firefox or Safari.");
+}
+
+try {
+  const [root, lock] = await findSite();
+  await navigator.serviceWorker.register(new URL("site-lock.js", root), { scope: root.pathname });
   await navigator.serviceWorker.ready;
-  const saved = await store("readonly", (s) => s.get(root.pathname));
-  if (saved && saved.check === lock.check) location.reload();
-  else say("");
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    say("Checking…");
-    try {
-      const keys = await derive(document.querySelector("#password").value, lock);
-      await store("readwrite", (s) => s.put(keys, root.pathname));
-      location.reload();
-    } catch {
-      say("That password is not right.");
-    }
-  });
+  const saved = await store("readonly", (keys) => keys.get(root.pathname));
+  if (saved?.check === lock.check) {
+    openSite();
+  } else {
+    form.hidden = false;
+    field.focus();
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      say("Checking…");
+      const keys = await makeKeys(field.value, lock).catch(() => null);
+      if (!keys) return say("That password is not right.");
+      await store("readwrite", (store) => store.put(keys, root.pathname)).then(openSite).catch(giveUp);
+    });
+  }
+} catch (error) {
+  giveUp(error);
 }
 </script>
 </body>

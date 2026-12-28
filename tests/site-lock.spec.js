@@ -25,7 +25,7 @@ test('asks once for the password, then shows every page', async ({ page, context
   await expect(page.getByText('That password is not right')).toBeVisible();
   await enter(page);
   await expect(page.getByText('PLAINTEXT-HOME')).toBeVisible();
-  expect(await page.getByAltText('A blue square').evaluate(image => image.naturalWidth)).toBe(64);
+  expect(await page.locator('img[src$="square.png"]').evaluate(image => image.naturalWidth)).toBe(64);
 
   const other = await context.newPage();
   await other.goto('slides.html');
@@ -115,6 +115,13 @@ test('survives a hard reload', async ({ page, context, browserName }) => {
   const devtools = await context.newCDPSession(page);
   await devtools.send('Page.reload', { ignoreCache: true });
   await expect(page.getByText('PLAINTEXT-HOME')).toBeVisible();
+});
+
+test('gives up instead of reloading for ever', async ({ page, context }) => {
+  await context.addCookies([{ name: 'broken', value: 'yes', url: 'http://127.0.0.1:4178' }]);
+  await page.goto('');
+  await enter(page);
+  await expect(page.getByText('This browser cannot open the site')).toBeVisible();
 });
 
 test('says so when the browser cannot open the site', async ({ page }) => {

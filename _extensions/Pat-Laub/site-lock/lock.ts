@@ -1,52 +1,102 @@
-const [input, output] = Deno.args;
+// Encrypts the rendered site and puts a login page at each address.
+const site = Deno.env.get("QUARTO_PROJECT_OUTPUT_DIR")!;
 const password = Deno.env.get("SITE_PASSWORD")?.trim();
-if (!input || !output || !password) {
-  console.error("usage: SITE_PASSWORD=... quarto run lock.ts <site> <locked-site>");
+const readable = ".quarto/site-lock";
+const locked = ".quarto/site-lock-new";
+const iterations = 600_000;
+// GitHub Pages reads these itself.
+const unencrypted = ["CNAME", ".nojekyll"];
+
+function stop(message: string): never {
+  console.error("site-lock: " + message);
   Deno.exit(1);
 }
-const here = new URL(".", import.meta.url).pathname;
-const iterations = 600_000;
-const utf8 = new TextEncoder();
-const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
-const salt = new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode("site-lock:" + (Deno.env.get("SITE_NAME") ?? "")))).slice(0, 16);
 
-const base = await crypto.subtle.importKey("raw", utf8.encode(password), "PBKDF2", false, ["deriveBits"]);
-const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, base, 512);
-const content = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt"]);
-const names = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-const hmac = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.sign("HMAC", names, data));
-
-// The IV depends on the path and contents, so an unchanged file encrypts to the same bytes.
-async function encrypt(path: string, data: Uint8Array) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  const iv = (await hmac(new Uint8Array([...utf8.encode("iv:" + path + "\0"), ...digest]))).slice(0, 12);
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, content, data));
-  const out = new Uint8Array(12 + sealed.length);
-  out.set(iv);
-  out.set(sealed, 12);
-  return out;
-}
-
-async function* walk(dir: string, prefix = ""): AsyncGenerator<string> {
-  for await (const entry of Deno.readDir(dir + "/" + prefix)) {
-    if (entry.name === ".DS_Store" || entry.name === ".git") continue;
-    if (entry.isDirectory) yield* walk(dir, prefix + entry.name + "/");
-    else yield prefix + entry.name;
+function isPreview() {
+  try {
+    return Number(Deno.readTextFileSync(".quarto/preview/lock")) === Deno.ppid;
+  } catch {
+    return false;
   }
 }
 
-await Deno.mkdir(output + "/locked", { recursive: true });
+if (isPreview()) {
+  console.log("site-lock: the preview is not locked.");
+  Deno.exit();
+}
+if (Deno.realPathSync(site) === Deno.realPathSync(".")) {
+  stop("this project renders beside its sources. Make it a website, or give it an `output-dir`.");
+}
+if (!password) {
+  stop("the site is NOT locked. Set SITE_PASSWORD, for example in a file called _environment.local.");
+}
+
+const utf8 = new TextEncoder();
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const sha256 = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+
+// The salt stays the same between renders, or everyone would have to log in again after each one.
+const project = Deno.cwd().split(/[\\/]/).pop()!;
+const salt = (await sha256(utf8.encode("site-lock:" + project))).slice(0, 16);
+const secret = await crypto.subtle.importKey("raw", utf8.encode(password), "PBKDF2", false, ["deriveBits"]);
+const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, secret, 512);
+const contentKey = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt"]);
+const nameKey = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+const hmac = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.sign("HMAC", nameKey, data));
+
+async function lockedName(path: string) {
+  const digest = await hmac(utf8.encode(path.normalize()));
+  return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// The IV comes from the path and contents, so an unchanged file is not a change to publish.
+async function encrypt(path: string, data: Uint8Array) {
+  const iv = (await hmac(new Uint8Array([...utf8.encode(`iv:${path}\0`), ...await sha256(data)]))).slice(0, 12);
+  return new Uint8Array(await new Blob([iv, await crypto.subtle.encrypt({ name: "AES-GCM", iv }, contentKey, data)]).arrayBuffer());
+}
+
+function* walk(folder = ""): Generator<string> {
+  for (const entry of Deno.readDirSync(`${site}/${folder}`)) {
+    const path = folder + entry.name;
+    if (Deno.statSync(`${site}/${path}`).isDirectory) yield* walk(path + "/");
+    else yield path;
+  }
+}
+
+function put(path: string, data: Uint8Array) {
+  Deno.mkdirSync(`${locked}/${path}`.replace(/[^/]*$/, ""), { recursive: true });
+  Deno.writeFileSync(`${locked}/${path}`, data);
+}
+
+const remove = (path: string) => {
+  try {
+    Deno.removeSync(path, { recursive: true });
+  } catch (error) {
+    if (!(error instanceof Deno.errors.NotFound)) throw error;
+  }
+};
+
+const login = Deno.readFileSync(new URL("login.html", import.meta.url));
 let count = 0;
-for await (const path of walk(input)) {
-  const name = Array.from((await hmac(utf8.encode(path))).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
-  await Deno.writeFile(`${output}/locked/${name}`, await encrypt(path, await Deno.readFile(`${input}/${path}`)));
+remove(locked);
+for (const path of walk()) {
+  const data = Deno.readFileSync(`${site}/${path}`);
+  if (unencrypted.includes(path)) {
+    put(path, data);
+    continue;
+  }
+  put("site-lock/" + await lockedName(path), await encrypt(path, data));
+  if (path.endsWith(".html")) put(path, login);
   count++;
 }
-await Deno.writeTextFile(output + "/lock.json", JSON.stringify({
-  salt: b64(salt), iterations, check: b64(await encrypt("check", utf8.encode("site-lock"))),
-}));
-await Deno.copyFile(here + "sw.js", output + "/sw.js");
-await Deno.copyFile(here + "login.html", output + "/index.html");
-await Deno.copyFile(here + "login.html", output + "/404.html");
-await Deno.writeTextFile(output + "/.nojekyll", "");
-console.log(`Locked ${count} files.`);
+put("index.html", login);
+put("404.html", login);
+put(".nojekyll", new Uint8Array());
+put("site-lock.js", Deno.readFileSync(new URL("site-lock.js", import.meta.url)));
+const check = base64(await encrypt("check", utf8.encode("site-lock")));
+put("site-lock.json", utf8.encode(JSON.stringify({ salt: base64(salt), iterations, check })));
+
+remove(readable);
+Deno.renameSync(site, readable);
+Deno.renameSync(locked, site);
+console.log(`site-lock: locked ${count} files.`);

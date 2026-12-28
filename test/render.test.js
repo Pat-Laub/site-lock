@@ -16,7 +16,8 @@ describe('rendering', { concurrency: 3 }, () => {
     const docs = path.join(dir, 'docs');
     assert.deepEqual(readable(docs), []);
     assert.deepEqual(files(docs).filter(file => !file.startsWith('site-lock/')),
-      ['.nojekyll', '404.html', 'CNAME', 'folder/notes.html', 'index.html', 'site-lock.js', 'site-lock.json', 'slides.html']);
+      ['.nojekyll', '404.html', 'CNAME', 'folder/notes.html', 'index.html', 'site-lock.js', 'site-lock.json',
+        'site_libs/revealjs/plugin/notes/speaker-view.html', 'slides.html']);
     assert.equal(fs.readFileSync(path.join(docs, 'CNAME'), 'utf8').trim(), 'example.com');
     assert.match(unlock(docs)('index.html'), /PLAINTEXT-HOME/);
   });

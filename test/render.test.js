@@ -8,7 +8,7 @@ const { copyProject, quarto, files, readable, unlock } = require('../tests/suppo
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const append = (file, text) => fs.appendFileSync(file, `\n${text}\n`);
 
-describe('rendering', { concurrency: 3 }, () => {
+describe('rendering', { concurrency: true }, () => {
   it('leaves nothing readable, and a login page at each address', async () => {
     const dir = copyProject('full');
     const { ok, output } = await quarto(dir, ['render']);

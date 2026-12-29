@@ -117,8 +117,8 @@ test('steps aside when the site is no longer locked', async ({ page, context }) 
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });
 
-test('survives a hard reload', async ({ page, context, browserName }) => {
-  test.skip(browserName !== 'chromium', 'only Chromium can be told to do one');
+// Only Chromium can be told to do one.
+test('survives a hard reload', { tag: '@chromium' }, async ({ page, context }) => {
   await open(page);
   const devtools = await context.newCDPSession(page);
   await devtools.send('Page.reload', { ignoreCache: true });

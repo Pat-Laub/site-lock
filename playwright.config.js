@@ -31,8 +31,8 @@ module.exports = defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: { env: firefoxEnv } } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } }
+    { name: 'firefox', grepInvert: /@chromium/, use: { ...devices['Desktop Firefox'], launchOptions: { env: firefoxEnv } } },
+    { name: 'webkit', grepInvert: /@chromium/, use: { ...devices['Desktop Safari'] } }
   ],
   webServer: [
     {

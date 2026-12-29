@@ -46,6 +46,14 @@ describe('rendering', { concurrency: 3 }, () => {
     assert.deepEqual(contents(), before);
   });
 
+  it('compresses files, as a host cannot once they are encrypted', async () => {
+    const dir = copyProject('compressed');
+    await quarto(dir, ['render']);
+    const size = folder => files(folder).reduce((sum, file) => sum + fs.statSync(path.join(folder, file)).size, 0);
+    const before = size(path.join(dir, '.quarto/site-lock')), after = size(path.join(dir, 'docs/site-lock'));
+    assert(after < before / 2, `${before} bytes became ${after}`);
+  });
+
   it('refuses to render without a password', async () => {
     const dir = copyProject('no-password');
     fs.rmSync(path.join(dir, '_environment'));

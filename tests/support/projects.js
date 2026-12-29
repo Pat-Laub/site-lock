@@ -3,6 +3,7 @@ const { promisify } = require('util');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const root = path.resolve(__dirname, '../..');
 const password = 'correct horse battery staple';
@@ -39,7 +40,7 @@ function unlock(dir, secret = password) {
     const data = fs.readFileSync(path.join(dir, 'site-lock', name));
     const cipher = crypto.createDecipheriv('aes-256-gcm', bits.subarray(0, 32), data.subarray(0, 12));
     cipher.setAuthTag(data.subarray(-16));
-    return Buffer.concat([cipher.update(data.subarray(12, -16)), cipher.final()]).toString();
+    return zlib.gunzipSync(Buffer.concat([cipher.update(data.subarray(12, -16)), cipher.final()])).toString();
   };
 }
 

@@ -51,7 +51,8 @@ async function decrypt(keys, path) {
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${response.status} for ${path}`);
   const data = await response.arrayBuffer();
-  return crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, keys.content, data.slice(12));
+  const zipped = await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, keys.content, data.slice(12));
+  return new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 
 async function serve(request, url, path) {

@@ -36,8 +36,9 @@ const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const sha256 = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", data));
 
 // The salt stays the same between renders, or everyone would have to log in again after each one.
+// Change its label when the format changes, so that browsers fetch the new service worker.
 const project = Deno.cwd().split(/[\\/]/).pop()!;
-const salt = (await sha256(utf8.encode("site-lock:" + project))).slice(0, 16);
+const salt = (await sha256(utf8.encode("site-lock-gzip:" + project))).slice(0, 16);
 const secret = await crypto.subtle.importKey("raw", utf8.encode(password), "PBKDF2", false, ["deriveBits"]);
 const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, secret, 512);
 const contentKey = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt"]);
@@ -54,6 +55,10 @@ async function encrypt(path: string, data: Uint8Array) {
   const iv = (await hmac(new Uint8Array([...utf8.encode(`iv:${path}\0`), ...await sha256(data)]))).slice(0, 12);
   return new Uint8Array(await new Blob([iv, await crypto.subtle.encrypt({ name: "AES-GCM", iv }, contentKey, data)]).arrayBuffer());
 }
+
+// A host cannot compress encrypted files, so do it first.
+const compress = async (data: Uint8Array) =>
+  new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 
 function* walk(folder = ""): Generator<string> {
   for (const entry of Deno.readDirSync(`${site}/${folder}`)) {
@@ -85,7 +90,7 @@ for (const path of walk()) {
     put(path, data);
     continue;
   }
-  put("site-lock/" + await lockedName(path), await encrypt(path, data));
+  put("site-lock/" + await lockedName(path), await encrypt(path, await compress(data)));
   if (path.endsWith(".html")) put(path, login);
   count++;
 }

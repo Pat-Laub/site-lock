@@ -75,6 +75,16 @@ test('shows a PDF embedded as an object or embed', async ({ page }) => {
   }
 });
 
+// Whatever the service worker fetches loses its priority, so fonts would wait for images.
+test('lets the browser load libraries itself', async ({ page }) => {
+  await open(page);
+  const library = page.waitForResponse(/bootstrap\.min\.js$/), image = page.waitForResponse(/square\.png$/);
+  await page.reload();
+  expect((await library).status()).toBe(200);
+  expect((await library).fromServiceWorker()).toBe(false);
+  expect((await image).fromServiceWorker()).toBe(true);
+});
+
 test('answers a request for part of a file, as Safari needs for video', async ({ page }) => {
   await open(page);
   const part = await page.evaluate(async () => {

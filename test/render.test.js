@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { copyProject, quarto, files, readable, unlock } = require('../tests/support/projects');
+const { copyProject, quarto, files, isPublic, readable, unlock } = require('../tests/support/projects');
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const append = (file, text) => fs.appendFileSync(file, `\n${text}\n`);
@@ -15,7 +15,7 @@ describe('rendering', { concurrency: true }, () => {
     assert(ok, output);
     const docs = path.join(dir, 'docs');
     assert.deepEqual(readable(docs), []);
-    assert.deepEqual(files(docs).filter(file => !file.startsWith('site-lock/')),
+    assert.deepEqual(files(docs).filter(file => !file.startsWith('site-lock/') && !isPublic(file)),
       ['.nojekyll', '404.html', 'CNAME', 'folder/notes.html', 'index.html', 'site-lock.js', 'site-lock.json',
         'site_libs/revealjs/plugin/notes/speaker-view.html', 'slides.html']);
     assert.equal(fs.readFileSync(path.join(docs, 'CNAME'), 'utf8').trim(), 'example.com');
@@ -52,6 +52,22 @@ describe('rendering', { concurrency: true }, () => {
     const size = folder => files(folder).reduce((sum, file) => sum + fs.statSync(path.join(folder, file)).size, 0);
     const before = size(path.join(dir, '.quarto/site-lock')), after = size(path.join(dir, 'docs/site-lock'));
     assert(after < before / 2, `${before} bytes became ${after}`);
+  });
+
+  it('leaves fonts and the libraries in site_libs as they are', async () => {
+    const dir = copyProject('public'), config = path.join(dir, '_quarto.yml');
+    fs.writeFileSync(path.join(dir, 'folder/face.woff2'), 'a font');
+    fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace('"CNAME"', '"CNAME", "folder/face.woff2"'));
+    const { ok, output } = await quarto(dir, ['render']);
+    assert(ok, output);
+    const original = path.join(dir, '.quarto/site-lock'), docs = path.join(dir, 'docs');
+    const left = files(original).filter(isPublic);
+    assert(left.includes('folder/face.woff2') && left.some(file => file.endsWith('/bootstrap.min.js')));
+    for (const file of left) {
+      assert(fs.existsSync(path.join(docs, file)), `${file} is missing`);
+      assert(fs.readFileSync(path.join(docs, file)).equals(fs.readFileSync(path.join(original, file))), file);
+      assert.throws(() => unlock(docs)(file), /ENOENT/);
+    }
   });
 
   it('refuses to render without a password', async () => {

@@ -29,7 +29,7 @@ function files(dir) {
     .map(entry => path.relative(dir, path.join(entry.parentPath, entry.name))).sort();
 }
 
-const isPublic = file => /\.(woff2?|ttf|otf)$/.test(file) || (file.startsWith('site_libs/') && !file.endsWith('.html'));
+const isPublic = file => /\.(woff2?|ttf|otf)$|^site_libs\/.*\.(js|css)$/.test(file);
 const readable = dir => files(dir).filter(file => /PLAINTEXT|%PDF-/.test(fs.readFileSync(path.join(dir, file), 'latin1')));
 
 // Opens a locked site the way the browser does.

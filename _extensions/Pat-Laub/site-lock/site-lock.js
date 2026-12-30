@@ -12,8 +12,7 @@ const types = {
 };
 
 // The same rule as in lock.ts.
-const isPublic = (path) =>
-  /\.(woff2?|ttf|otf)$/.test(path) || (path.startsWith("site_libs/") && !path.endsWith(".html"));
+const isPublic = (path) => /\.(woff2?|ttf|otf)$|^site_libs\/.*\.(js|css)$/.test(path);
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

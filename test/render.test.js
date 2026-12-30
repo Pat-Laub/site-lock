@@ -55,7 +55,7 @@ describe('rendering', { concurrency: true }, () => {
     assert(after < before / 2, `${before} bytes became ${after}`);
   });
 
-  it('leaves fonts and the libraries in site_libs as they are', async () => {
+  it('leaves fonts and the scripts and styles in site_libs as they are', async () => {
     const dir = copyProject('public'), config = path.join(dir, '_quarto.yml');
     fs.writeFileSync(path.join(dir, 'folder/face.woff2'), 'a font');
     fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace('"CNAME"', '"CNAME", "folder/face.woff2"'));

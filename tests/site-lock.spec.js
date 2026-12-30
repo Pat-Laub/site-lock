@@ -75,6 +75,15 @@ test('shows a PDF embedded as an object or embed', async ({ page }) => {
   }
 });
 
+test('fetches what the page starts with while the password is typed', async ({ page }) => {
+  const fetched = [];
+  page.on('response', response => response.ok() && fetched.push(new URL(response.url()).pathname));
+  await page.goto('folder/notes.html');
+  for (const file of [/\/site-lock\/[0-9a-f]{32}$/, /\/bootstrap-[^/]+\.min\.css$/, /\/bootstrap\.min\.js$/, /\/bootstrap-icons\.woff$/]) {
+    await expect.poll(() => fetched.some(address => file.test(address)), { message: String(file) }).toBe(true);
+  }
+});
+
 // Whatever the service worker fetches loses its priority, so fonts would wait for images.
 test('lets the browser load libraries itself', async ({ page }) => {
   await open(page);

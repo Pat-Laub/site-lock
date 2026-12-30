@@ -71,6 +71,22 @@ describe('rendering', { concurrency: true }, () => {
     }
   });
 
+  it('lists what each page starts with, without the names of locked files', async () => {
+    const dir = copyProject('head-start'), docs = path.join(dir, 'docs');
+    await quarto(dir, ['render']);
+    const listed = page => [...fs.readFileSync(path.join(docs, page), 'utf8').matchAll(/<link rel="preload"[^>]* href="([^"?]+)/g)]
+      .map(([, address]) => path.join(path.dirname(page), address));
+    for (const page of ['index.html', 'folder/notes.html', 'slides.html']) {
+      const all = listed(page);
+      assert(all.some(isPublic) && all.some(file => !isPublic(file)), page);
+      for (const file of all) {
+        assert(isPublic(file) || /^site-lock\/[0-9a-f]{32}$/.test(file), file);
+        assert(fs.existsSync(path.join(docs, file)), file);
+      }
+    }
+    assert.deepEqual(listed('404.html'), []);
+  });
+
   it('refuses to render without a password', async () => {
     const dir = copyProject('no-password');
     fs.rmSync(path.join(dir, '_environment'));

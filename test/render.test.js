@@ -71,6 +71,19 @@ describe('rendering', { concurrency: true }, () => {
     }
   });
 
+  it('locks the data that libraries put in site_libs', async () => {
+    const dir = copyProject('library-data'), config = path.join(dir, '_quarto.yml');
+    fs.writeFileSync(path.join(dir, 'widget.ts'),
+      'Deno.mkdirSync("docs/site_libs/widget", { recursive: true });\n' +
+      'Deno.writeTextFileSync("docs/site_libs/widget/data.json", "PLAINTEXT-DATA");\n');
+    fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace('project:\n', 'project:\n  post-render: widget.ts\n'));
+    const { ok, output } = await quarto(dir, ['render']);
+    assert(ok, output);
+    const docs = path.join(dir, 'docs');
+    assert.deepEqual(readable(docs), []);
+    assert.match(unlock(docs)('site_libs/widget/data.json'), /PLAINTEXT-DATA/);
+  });
+
   it('lists what each page starts with, without the names of locked files', async () => {
     const dir = copyProject('head-start'), docs = path.join(dir, 'docs');
     await quarto(dir, ['render']);

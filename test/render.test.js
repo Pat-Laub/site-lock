@@ -49,7 +49,8 @@ describe('rendering', { concurrency: true }, () => {
   it('compresses files, as a host cannot once they are encrypted', async () => {
     const dir = copyProject('compressed');
     await quarto(dir, ['render']);
-    const size = folder => files(folder).reduce((sum, file) => sum + fs.statSync(path.join(folder, file)).size, 0);
+    const size = folder => files(folder).filter(file => !isPublic(file))
+      .reduce((sum, file) => sum + fs.statSync(path.join(folder, file)).size, 0);
     const before = size(path.join(dir, '.quarto/site-lock')), after = size(path.join(dir, 'docs/site-lock'));
     assert(after < before / 2, `${before} bytes became ${after}`);
   });

@@ -11,14 +11,18 @@ const types = {
   woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf",
 };
 
+// The same rule as in lock.ts.
+const isPublic = (path) =>
+  /\.(woff2?|ttf|otf)$/.test(path) || (path.startsWith("site_libs/") && !path.endsWith(".html"));
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || !url.href.startsWith(scope.href)) return;
-  const path = url.pathname.slice(scope.pathname.length);
-  if (/^site-lock(\.js|\.json|\/.+)$/.test(path)) return;
-  event.respondWith(serve(event.request, url, decodeURIComponent(path).normalize()));
+  const path = decodeURIComponent(url.pathname.slice(scope.pathname.length)).normalize();
+  if (/^site-lock(\.js|\.json|\/.+)$/.test(path) || isPublic(path)) return;
+  event.respondWith(serve(event.request, url, path));
 });
 
 function store(mode, action) {

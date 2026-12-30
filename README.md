@@ -1,8 +1,8 @@
 # site-lock
 
 A Quarto extension that puts a whole website behind one password: the pages, and
-also the PDFs, images, slides and search index. The site can stay on GitHub Pages
-or any other static host.
+also the PDFs, images, slides and search index. Only fonts and Quarto's own libraries
+are left as they are. The site can stay on GitHub Pages or any other static host.
 
 ## Setting it up
 
@@ -59,6 +59,10 @@ publish from a private repository.
 Files are encrypted with AES-256-GCM, using a key made from the password by 600,000
 rounds of PBKDF2. Without the password, a visitor can see how many files there are,
 how big they are, and the addresses of the HTML pages, but not the names of other files.
+
+Fonts and the `site_libs` folder are not encrypted, so that pages appear as fast as
+they would without a lock. Quarto fills that folder with libraries such as Bootstrap,
+your theme, and the scripts and styles of your extensions, so keep secrets out of those.
 
 Anyone can download the encrypted files and try passwords for as long as they like,
 so a short or guessable one gives little protection. Anyone who knows the password can

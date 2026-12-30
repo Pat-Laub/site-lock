@@ -6,6 +6,10 @@ const locked = ".quarto/site-lock-new";
 const iterations = 600_000;
 // GitHub Pages reads these itself.
 const unencrypted = ["CNAME", ".nojekyll"];
+// Published fonts and libraries, which hide nothing. Browsers load them ahead of images,
+// unless the service worker does it. It has the same rule.
+const isPublic = (path: string) =>
+  /\.(woff2?|ttf|otf)$/.test(path) || (path.startsWith("site_libs/") && !path.endsWith(".html"));
 
 function stop(message: string): never {
   console.error("site-lock: " + message);
@@ -38,7 +42,7 @@ const sha256 = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.di
 // The salt stays the same between renders, or everyone would have to log in again after each one.
 // Change its label when the format changes, so that browsers fetch the new service worker.
 const project = Deno.cwd().split(/[\\/]/).pop()!;
-const salt = (await sha256(utf8.encode("site-lock-gzip:" + project))).slice(0, 16);
+const salt = (await sha256(utf8.encode("site-lock-libs:" + project))).slice(0, 16);
 const secret = await crypto.subtle.importKey("raw", utf8.encode(password), "PBKDF2", false, ["deriveBits"]);
 const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, secret, 512);
 const contentKey = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt"]);
@@ -86,7 +90,7 @@ let count = 0;
 remove(locked);
 for (const path of walk()) {
   const data = Deno.readFileSync(`${site}/${path}`);
-  if (unencrypted.includes(path)) {
+  if (unencrypted.includes(path) || isPublic(path)) {
     put(path, data);
     continue;
   }

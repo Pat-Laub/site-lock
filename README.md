@@ -59,6 +59,8 @@ publish from a private repository.
 Files are encrypted with AES-256-GCM, using a key made from the password by 600,000
 rounds of PBKDF2. Without the password, a visitor can see how many files there are,
 how big they are, and the addresses of the HTML pages, but not the names of other files.
+Each login page fetches the files its page starts with while the password is typed, so
+a visitor can also see which encrypted files those are.
 
 Fonts and the `site_libs` folder are not encrypted, so that pages appear as fast as
 they would without a lock. Quarto fills that folder with libraries such as Bootstrap,

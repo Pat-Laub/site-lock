@@ -85,7 +85,43 @@ const remove = (path: string) => {
   }
 };
 
-const login = Deno.readFileSync(new URL("login.html", import.meta.url));
+const exists = (path: string) => {
+  try {
+    return Deno.statSync(`${site}/${path}`).isFile;
+  } catch {
+    return false;
+  }
+};
+
+// What a page starts with, for its login page to fetch while the password is typed.
+// Safari fetches a file again unless this gives the type that the page will use it as.
+async function headStart(page: string) {
+  const read = (path: string) => Deno.readTextFileSync(`${site}/${path}`);
+  const pathOf = (url: URL) => decodeURIComponent(url.pathname.slice(1)).normalize();
+  const here = new URL(encodeURI(page), "http://site/");
+  const files = new Set([here.href]);
+  for (const [tag, address] of read(page).matchAll(/<(?:link|script)\b[^>]*?\s(?:href|src)="([^"]+)"[^>]*>/g)) {
+    if (tag.startsWith("<script") || /\srel="(stylesheet|preload)"/.test(tag)) files.add(new URL(address, here).href);
+  }
+  for (const file of files) {
+    const path = pathOf(new URL(file));
+    if (!path.endsWith(".css") || !exists(path)) continue;
+    for (const [, font] of read(path).matchAll(/url\(["']?([^"')]+\.woff2?\b[^"')]*)/g)) files.add(new URL(font, file).href);
+  }
+  const top = "../".repeat(page.split("/").length - 1);
+  let links = "";
+  for (const file of files) {
+    const url = new URL(file), path = pathOf(url);
+    if (url.host !== here.host || !exists(path)) continue;
+    const address = isPublic(path) ? url.pathname.slice(1) + url.search : "site-lock/" + await lockedName(path);
+    const kind = !isPublic(path) ? "" : /\.(css|js|woff2?)$/.exec(path)?.[1];
+    const type = { css: 'as="style"', js: 'as="script"', woff: 'as="font" crossorigin', woff2: 'as="font" crossorigin' }[kind || ""];
+    links += `<link rel="preload" ${type ?? 'as="fetch" crossorigin'} href="${top}${address}">`;
+  }
+  return links;
+}
+
+const login = Deno.readTextFileSync(new URL("login.html", import.meta.url));
 let count = 0;
 remove(locked);
 for (const path of walk()) {
@@ -95,11 +131,14 @@ for (const path of walk()) {
     continue;
   }
   put("site-lock/" + await lockedName(path), await encrypt(path, await compress(data)));
-  if (path.endsWith(".html")) put(path, login);
+  if (path.endsWith(".html")) {
+    const links = await headStart(path);
+    put(path, utf8.encode(login.replace("<template>", () => "<template>" + links)));
+  }
   count++;
 }
-put("index.html", login);
-put("404.html", login);
+if (!exists("index.html")) put("index.html", utf8.encode(login));
+put("404.html", utf8.encode(login));
 put(".nojekyll", new Uint8Array());
 put("site-lock.js", Deno.readFileSync(new URL("site-lock.js", import.meta.url)));
 const check = base64(await encrypt("check", utf8.encode("site-lock")));

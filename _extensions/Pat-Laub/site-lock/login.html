@@ -13,6 +13,7 @@ form[hidden] { display: none; }
 input, button { font: inherit; padding: .5rem; }
 output { display: block; min-height: 3em; margin-top: .75rem; max-width: 20rem; }
 </style>
+<template></template>
 </head>
 <body>
 <form hidden>
@@ -90,6 +91,7 @@ try {
   } else {
     form.hidden = false;
     field.focus();
+    document.head.append(document.querySelector("template").content);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       say("Checking…");

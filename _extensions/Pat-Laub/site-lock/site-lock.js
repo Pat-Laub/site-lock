@@ -56,7 +56,7 @@ async function decrypt(keys, path) {
   if (!response.ok) throw new Error(`${response.status} for ${path}`);
   const data = await response.arrayBuffer();
   const zipped = await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, keys.content, data.slice(12));
-  return new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return new Response(new Response(zipped).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 
 async function serve(request, url, path) {
@@ -93,7 +93,8 @@ function reply(request, path, data, status) {
     headers["Content-Range"] = `bytes ${start}-${end}/${data.byteLength}`;
     return new Response(data.slice(start, end + 1), { status: 206, headers });
   }
-  if (path.endsWith(".html")) data = new Blob([data, `<script>(${fixPage})(${JSON.stringify(scope.href)})</script>`]);
+  // Text rather than a Blob, which Safari on an iPhone can lose before it shows the page.
+  if (path.endsWith(".html")) data = new TextDecoder().decode(data) + `<script>(${fixPage})(${JSON.stringify(scope.href)})</script>`;
   return new Response(data, { status, headers });
 }
 
